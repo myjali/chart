@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WolfWalk Live Chart V1.7.1</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--line:#26354b;--muted:#91a2b8;--text:#e8eef7;--green:#20c997;--red:#ff647c;--blue:#63a7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{max-width:1400px;margin:auto;padding:18px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-weight:800;letter-spacing:.12em}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+.controls,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.controls{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px;margin-bottom:12px}
+button,select{background:#18263b;color:var(--text);border:1px solid #344760;border-radius:8px;padding:9px 12px;font:inherit}
+button{cursor:pointer}button.active{border-color:var(--blue);background:#1c3656}button:disabled{opacity:.55;cursor:wait}
+.status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:#718096}.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}
+.panel{padding:12px}.chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.symbol{font-size:20px;font-weight:750}.price{font-variant-numeric:tabular-nums;color:var(--green);font-size:16px;font-weight:700}
+ .price-row{display:flex;align-items:stretch;width:100%;min-width:0}
+.profile-rail{width:142px;flex:0 0 142px;position:relative;background:#0e1929;border-right:1px solid #344760}
+.profile-title{height:25px;padding:5px 7px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.1em;line-height:1.15}
+#profileCanvas{display:block;width:100%;height:465px}
+#chart{height:490px;width:calc(100% - 142px);min-width:0}
+.volume-heading{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.12em;margin:12px 0 4px}
+#volumeChart{height:150px;width:100%}.note
+@media(max-width:650px){.profile-rail{width:100px;flex-basis:100px}#profileCanvas{height:405px}#chart{height:430px;width:calc(100% - 100px)}}{color:var(--muted);font-size:12px;line-height:1.5;margin-top:10px}
+ .sticky-shell{position:sticky;top:0;z-index:50;background:rgba(11,18,32,.97);padding-top:8px;padding-bottom:8px;margin-top:-8px;backdrop-filter:blur(10px);border-bottom:1px solid #26354b}
+.sticky-shell .top{margin-bottom:8px}
+.sticky-shell .controls{margin-bottom:0;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.analysis-panel{margin-top:14px;padding:12px;border:1px solid #344760;border-radius:10px;background:#0e1929}
+.analysis-title{font-size:10px;letter-spacing:.13em;font-weight:800;color:var(--muted);margin-bottom:7px}
+.analysis-state{font-size:16px;font-weight:750;color:#e8eef7}
+.analysis-detail{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45}
+.analysis-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.analysis-grid div{background:#142238;border-radius:8px;padding:9px}
+.analysis-grid span{display:block;color:var(--muted);font-size:10px;margin-bottom:5px}
+.analysis-grid strong{font-size:12px}
+@media(max-width:650px){.analysis-grid{grid-template-columns:1fr}}
+#error{display:none;color:#ffb3be;background:#351d2a;border:1px solid #703448;border-radius:8px;padding:10px;margin-top:10px;white-space:pre-wrap}
+.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:10px}
+@media(max-width:650px){.app{padding:10px}#chart{height:430px}.status{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sticky-shell">
+  <div class="top">
+    <div><div class="brand">WOLFWALK <span style="color:var(--blue)">LIVE CHART</span></div><div class="sub">Phase 4A · Market structure context</div></div>
+    <div class="sub">V1.7.1 · Sticky controls</div>
+  </div>
+  <div class="controls">
+    <label for="symbol">Symbol</label>
+    <select id="symbol"><option value="XAUUSD">XAUUSD</option><option value="BTCUSD">BTCUSD</option></select>
+    <label for="tf">Timeframe</label>
+    <select id="tf"><option value="5m">M5</option><option value="15m">M15</option><option value="1h">H1</option><option value="4h">H4</option></select>
+    <label for="binSize">Price bin</label>
+    <input id="binSize" type="number" min="0.00001" step="any" value="0.5" style="width:92px">
+    <button id="refresh">Refresh now</button>
+    <button id="zoomIn" title="Zoom in">＋ Zoom</button>
+    <button id="zoomOut" title="Zoom out">－ Zoom</button>
+    <button id="fit" title="Show all loaded candles">Fit chart</button>
+    <div class="status"><span id="dot" class="dot"></span><span id="status">Connecting…</span></div>
+  </div>
+  </div>
+  <div class="panel">
+    <div class="chart-head">
+      <div><div class="symbol" id="title">XAUUSD · M5</div><div class="sub" id="count">Waiting for candle data</div><div class="sub" id="profileLevels">POC — · VAH — · VAL —</div><div class="sub" id="profileScope">Profile scope: waiting for data</div></div>
+      <div style="text-align:right"><div class="price" id="last">—</div><div class="sub" id="crosshairReadout">Move pointer over a candle for OHLC</div></div>
+    </div>
+    <div class="price-row">
+      <div class="profile-rail">
+        <div class="profile-title">FIXED LOOKBACK<br>VOLUME PROFILE</div>
+        <canvas id="profileCanvas"></canvas>
+      </div>
+      <div id="chart"></div>
+    </div>
+    <div class="volume-heading">TICK VOLUME</div>
+    <div id="volumeChart"></div>
+    <div class="analysis-panel">
+      <div class="analysis-title">WOLFWALK · MARKET STRUCTURE</div>
+      <div class="analysis-state" id="marketState">Waiting for profile and candle data</div>
+      <div class="analysis-detail" id="marketDetail">This is descriptive context, not a buy/sell signal.</div>
+      <div class="analysis-grid">
+        <div><span>POC relationship</span><strong id="pocRead">—</strong></div>
+        <div><span>Value Area position</span><strong id="vaRead">—</strong></div>
+        <div><span>Latest candle behaviour</span><strong id="behaviourRead">—</strong></div>
+      </div>
+    </div>
+    <div id="error"></div>
+    <div class="footer"><span id="updated">Not yet updated</span><span>Auto refresh: 30 seconds</span></div>
+  </div>
+  <div class="note">Phase 4A: Descriptive market-structure context around the existing POC / VAH / VAL levels. The title and control bar remain pinned at the top while scrolling the page. Data auto-refreshes every 30 seconds. The panel identifies price location, two-close acceptance outside value, single-candle edge rejection attempts, re-entry attempts and POC proximity/crossing. These are simple descriptive rules, not validated trading signals. Existing XAUUSD and BTCUSD profile calculations are preserved unchanged. Profile levels remain OHLC/tick-volume estimates, not true traded volume-at-price.</div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const chartEl = $('chart');
+  if (!window.LightweightCharts) {
+    $('status').textContent = 'Chart library failed to load';
+    $('dot').className = 'dot bad';
+    $('error').style.display = 'block';
+    $('error').textContent = 'Could not load Lightweight Charts from its CDN. Check your internet connection.';
+    return;
+  }
+  const chart = LightweightCharts.createChart(chartEl, {
+    width: chartEl.clientWidth, height: chartEl.clientHeight,
+    layout: { background: { color: '#111c2e' }, textColor: '#c5d1e0', fontFamily: 'system-ui' },
+    grid: { vertLines: { color: '#1c2a3e' }, horzLines: { color: '#1c2a3e' } },
+    rightPriceScale: { borderColor: '#344760' },
+    timeScale: { borderColor: '#344760', timeVisible: true, secondsVisible: false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true }
+  });
+  const candles = chart.addCandlestickSeries({
+    upColor: '#20c997', downColor: '#ff647c',
+    borderUpColor: '#20c997', borderDownColor: '#ff647c',
+    wickUpColor: '#20c997', wickDownColor: '#ff647c'
+  });
+
+  const volumeChart = LightweightCharts.createChart($('volumeChart'), {
+    width: $('volumeChart').clientWidth, height: $('volumeChart').clientHeight,
+    layout: { background: { color: '#111c2e' }, textColor: '#c5d1e0', fontFamily: 'system-ui' },
+    grid: { vertLines: { color: '#1c2a3e' }, horzLines: { color: '#1c2a3e' } },
+    rightPriceScale: { borderColor: '#344760' },
+    leftPriceScale: { visible: false },
+    timeScale: { visible: true, borderColor: '#344760', timeVisible: true, secondsVisible: false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true }
+  });
+  const volumeBars = volumeChart.addHistogramSeries({
+    priceFormat: { type: 'volume' }, color: '#527da8',
+    lastValueVisible: false, priceLineVisible: false
+  });
+  volumeBars.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.02 } });
+
+  const profileCanvas = $('profileCanvas');
+  const profileCtx = profileCanvas.getContext('2d');
+  let profileBars = [];
+  let profileMax = 0;
+  let currentBars = [];
+  let profileBarsSource = [];
+  let profileScopeText = '';
+  let profileLevels = null;
+  let profilePriceLines = [];
+  const binDefaults = { XAUUSD: 0.5, BTCUSD: 10 };
+  function setDefaultBin() {
+    $('binSize').value = String(binDefaults[$('symbol').value] || 1);
+  }
+  function calculateProfile(bars, binSize) {
+    if (!(binSize > 0) || !Number.isFinite(binSize)) throw new Error('Price bin must be a positive number.');
+    const totals = new Map();
+    for (const b of bars) {
+      const lowIndex = Math.floor(b.low / binSize);
+      const highIndex = Math.floor(b.high / binSize);
+      const count = Math.max(1, highIndex - lowIndex + 1);
+      const share = b.volume / count;
+      for (let i = lowIndex; i <= highIndex; i++) {
+        totals.set(i, (totals.get(i) || 0) + share);
+      }
+    }
+    const result = [...totals.entries()]
+      .map(([index, value]) => ({ index, price: (index + 0.5) * binSize, value }))
+      .sort((a,b) => a.price-b.price);
+    const max = Math.max(0, ...result.map(x => x.value));
+    if (!result.length || max <= 0) return { rows: result, max, levels: null };
+
+    // POC is the price bin with the greatest accumulated tick-volume allocation.
+    let pocIndex = 0;
+    for (let i = 1; i < result.length; i++) {
+      if (result[i].value > result[pocIndex].value) pocIndex = i;
+    }
+
+    // Build a contiguous 70% value area by expanding from POC to the
+    // larger adjacent bin at each step (ties expand toward the lower bin).
+    const totalVolume = result.reduce((sum, row) => sum + row.value, 0);
+    const targetVolume = totalVolume * 0.70;
+    let lower = pocIndex, upper = pocIndex;
+    let accumulated = result[pocIndex].value;
+    while (accumulated < targetVolume && (lower > 0 || upper < result.length - 1)) {
+      const lowerVol = lower > 0 ? result[lower - 1].value : -1;
+      const upperVol = upper < result.length - 1 ? result[upper + 1].value : -1;
+      if (lowerVol >= upperVol) {
+        lower--;
+        accumulated += result[lower].value;
+      } else {
+        upper++;
+        accumulated += result[upper].value;
+      }
+    }
+    return {
+      rows: result, max,
+      levels: {
+        poc: result[pocIndex].price,
+        vah: result[upper].price,
+        val: result[lower].price,
+        pocIndex, lowerIndex: lower, upperIndex: upper,
+        totalVolume, valueAreaPercent: totalVolume ? accumulated / totalVolume * 100 : 0
+      }
+    };
+  }
+  function calculateBtcDailyProfile(bars, binSize) {
+    if (!(binSize > 0) || !Number.isFinite(binSize)) throw new Error('Price bin must be a positive number.');
+    const totals = new Map();
+    for (const b of bars) {
+      const range = b.high - b.low;
+      if (!(range > 0)) {
+        const index = Math.floor(b.close / binSize);
+        totals.set(index, (totals.get(index) || 0) + b.volume);
+        continue;
+      }
+      const first = Math.floor(b.low / binSize);
+      const last = Math.floor((b.high - Number.EPSILON) / binSize);
+      for (let i = first; i <= last; i++) {
+        const binLow = i * binSize;
+        const binHigh = (i + 1) * binSize;
+        const overlap = Math.max(0, Math.min(b.high, binHigh) - Math.max(b.low, binLow));
+        if (overlap > 0) totals.set(i, (totals.get(i) || 0) + b.volume * overlap / range);
+      }
+    }
+    const result = [...totals.entries()]
+      .map(([index, value]) => ({ index, price: (index + 0.5) * binSize, value }))
+      .sort((a,b) => a.price-b.price);
+    const max = Math.max(0, ...result.map(x => x.value));
+    if (!result.length || max <= 0) return { rows: result, max, levels: null };
+
+    let pocIndex = 0;
+    for (let i = 1; i < result.length; i++) {
+      if (result[i].value > result[pocIndex].value) pocIndex = i;
+    }
+    const totalVolume = result.reduce((sum, row) => sum + row.value, 0);
+    const targetVolume = totalVolume * 0.70;
+    let lower = pocIndex, upper = pocIndex;
+    let accumulated = result[pocIndex].value;
+    while (accumulated < targetVolume && (lower > 0 || upper < result.length - 1)) {
+      const lowerVol = lower > 0 ? result[lower - 1].value : -1;
+      const upperVol = upper < result.length - 1 ? result[upper + 1].value : -1;
+      if (lowerVol >= upperVol) {
+        lower--;
+        accumulated += result[lower].value;
+      } else {
+        upper++;
+        accumulated += result[upper].value;
+      }
+    }
+    return {
+      rows: result, max,
+      levels: {
+        poc: result[pocIndex].price,
+        vah: result[upper].price,
+        val: result[lower].price,
+        pocIndex, lowerIndex: lower, upperIndex: upper,
+        totalVolume, valueAreaPercent: totalVolume ? accumulated / totalVolume * 100 : 0
+      }
+    };
+  }
+
+  function drawProfile() {
+    const rect = profileCanvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.max(1, Math.floor(rect.width * dpr));
+    const height = Math.max(1, Math.floor(rect.height * dpr));
+    if (profileCanvas.width !== width || profileCanvas.height !== height) {
+      profileCanvas.width = width; profileCanvas.height = height;
+    }
+    profileCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    profileCtx.clearRect(0, 0, rect.width, rect.height);
+    if (!profileBars.length || !profileMax) {
+      profileCtx.fillStyle = '#91a2b8'; profileCtx.font = '10px system-ui';
+      profileCtx.fillText('Waiting for data', 7, 45); return;
+    }
+    const barWidth = rect.width - 12;
+    for (const row of profileBars) {
+      const y = candles.priceToCoordinate(row.price);
+      if (y === null || y < 0 || y > rect.height) continue;
+      const h = Math.max(1, Math.min(8, rect.height / Math.max(1, profileBars.length) * 0.82));
+      const w = Math.max(1, barWidth * row.value / profileMax);
+      let color = 'rgba(99,167,255,.52)';
+      if (profileLevels && row.price === profileLevels.poc) color = '#f5c451';
+      else if (profileLevels && row.price >= profileLevels.val && row.price <= profileLevels.vah) color = 'rgba(32,201,151,.62)';
+      profileCtx.fillStyle = color;
+      profileCtx.fillRect(rect.width - w - 5, y - h/2, w, h);
+    }
+  }
+  function updateMarketAnalysis() {
+    const stateEl = $('marketState');
+    if (!profileLevels || !currentBars.length) {
+      stateEl.textContent = 'Waiting for profile and candle data';
+      $('marketDetail').textContent = 'No analysis is available until valid candles and profile levels are loaded.';
+      $('pocRead').textContent = '—';
+      $('vaRead').textContent = '—';
+      $('behaviourRead').textContent = '—';
+      return;
+    }
+    const last = currentBars[currentBars.length - 1];
+    const prev = currentBars.length > 1 ? currentBars[currentBars.length - 2] : null;
+    const {poc, vah, val} = profileLevels;
+    const bin = Number($('binSize').value);
+    const close = last.close;
+    const near = Math.max(bin, Math.abs(vah-val) * 0.015);
+    let state = 'Trading inside the Value Area';
+    let detail = 'Price is within the current value boundaries. Watch whether it accepts value or rejects back toward the edge.';
+    let behaviour = 'No clear edge rejection';
+
+    if (prev && prev.close > vah && close > vah) {
+      state = 'Acceptance above VAH';
+      detail = 'The latest two completed closes are above VAH. This suggests short-term acceptance above the current value area; it is not confirmation of a sustained trend.';
+    } else if (prev && prev.close < val && close < val) {
+      state = 'Acceptance below VAL';
+      detail = 'The latest two completed closes are below VAL. This suggests short-term acceptance below the current value area; it is not confirmation of a sustained trend.';
+    } else if (last.high >= vah && close < vah) {
+      state = 'VAH rejection attempt';
+      detail = 'The latest candle traded at or above VAH but closed back below it. Look for follow-through before treating this as a meaningful rejection.';
+      behaviour = 'Upper-edge rejection attempt';
+    } else if (last.low <= val && close > val) {
+      state = 'VAL rejection attempt';
+      detail = 'The latest candle traded at or below VAL but closed back above it. Look for follow-through before treating this as a meaningful rejection.';
+      behaviour = 'Lower-edge rejection attempt';
+    } else if (prev && ((prev.close > vah && close <= vah && close >= val) || (prev.close < val && close >= val && close <= vah))) {
+      state = 'Re-entry into the Value Area';
+      detail = 'Price has moved back inside the value boundaries after the previous close was outside. Watch whether value is regained or the move fails.';
+      behaviour = 'Re-entry attempt';
+    }
+
+    const pocDistance = close - poc;
+    const pocText = Math.abs(pocDistance) <= near ? 'Near POC' : (pocDistance > 0 ? 'Above POC' : 'Below POC');
+    const vaText = close > vah ? 'Above VAH' : (close < val ? 'Below VAL' : 'Inside Value Area');
+    if (behaviour === 'No clear edge rejection' && last.high >= poc && last.low <= poc) behaviour = 'Candle crossed POC';
+    else if (behaviour === 'No clear edge rejection') behaviour = last.close >= last.open ? 'Bullish candle' : 'Bearish candle';
+
+    stateEl.textContent = state;
+    $('marketDetail').textContent = `${detail} Levels are calculated from the current instrument-specific profile. This panel describes location and recent candle behaviour only; it does not issue trade entries.`;
+    $('pocRead').textContent = pocText;
+    $('vaRead').textContent = vaText;
+    $('behaviourRead').textContent = behaviour;
+  }
+
+  function rebuildProfile() {
+    if (!currentBars.length) return;
+    const bin = Number($('binSize').value);
+    const result = $('symbol').value === 'BTCUSD'
+      ? calculateBtcDailyProfile(profileBarsSource, bin)
+      : calculateProfile(profileBarsSource, bin);
+    profileBars = result.rows;
+    profileMax = result.max;
+    profileLevels = result.levels;
+
+    // Remove the previous profile's overlays before drawing the new calculation.
+    for (const line of profilePriceLines) candles.removePriceLine(line);
+    profilePriceLines = [];
+    if (profileLevels) {
+      const fmt = value => Number(value).toLocaleString(undefined, { maximumFractionDigits: 5 });
+      profilePriceLines = [
+        candles.createPriceLine({ price: profileLevels.poc, color: '#f5c451', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: true, title: 'POC' }),
+        candles.createPriceLine({ price: profileLevels.vah, color: '#20c997', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'VAH' }),
+        candles.createPriceLine({ price: profileLevels.val, color: '#ff647c', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'VAL' })
+      ];
+      $('profileLevels').textContent = `POC ${fmt(profileLevels.poc)} · VAH ${fmt(profileLevels.vah)} · VAL ${fmt(profileLevels.val)} · VA ${profileLevels.valueAreaPercent.toFixed(1)}%`;
+    } else {
+      $('profileLevels').textContent = 'POC — · VAH — · VAL —';
+    }
+    drawProfile();
+    updateMarketAnalysis();
+  }
+
+  // Keep the price and volume panes aligned while navigating.
+  let syncing = false;
+  chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    drawProfile();
+    if (!range || syncing) return;
+    syncing = true;
+    volumeChart.timeScale().setVisibleLogicalRange(range);
+    syncing = false;
+  });
+  volumeChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+    if (!range || syncing) return;
+    syncing = true;
+    chart.timeScale().setVisibleLogicalRange(range);
+    syncing = false;
+  });
+
+  chart.subscribeCrosshairMove(param => {
+    const readout = $('crosshairReadout');
+    if (!param || !param.time || !param.seriesData) {
+      readout.textContent = 'Move pointer over a candle for OHLC';
+      return;
+    }
+    const bar = param.seriesData.get(candles);
+    if (!bar) {
+      readout.textContent = 'No candle at crosshair';
+      return;
+    }
+    readout.textContent = `O ${bar.open} · H ${bar.high} · L ${bar.low} · C ${bar.close}`;
+  });
+
+  let timer = null;
+  const endpoint = (symbol, interval) => `https://biquote.io/api/${encodeURIComponent(symbol)}/ohlc?interval=${encodeURIComponent(interval)}&limit=288`;
+  function setStatus(message, kind) {
+    $('status').textContent = message;
+    $('dot').className = 'dot' + (kind ? ' ' + kind : '');
+  }
+  function toUnix(value) {
+    if (typeof value === 'number') return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value);
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : NaN;
+  }
+  function parseBars(json) {
+    const rows = Array.isArray(json) ? json : (json && Array.isArray(json.bars) ? json.bars : null);
+    if (!rows) throw new Error('Unexpected response format. Expected a JSON array or an object containing a "bars" array.');
+    const byTime = new Map();
+    for (const b of rows) {
+      if (!b || b.isOpen === true) continue;
+      const time = toUnix(b.openTime ?? b.time ?? b.timestamp);
+      const open = Number(b.open), high = Number(b.high), low = Number(b.low), close = Number(b.close);
+      const vol = Number(b.tickVolume ?? b.volume ?? 0);
+      if (!Number.isFinite(time) || ![open,high,low,close].every(Number.isFinite) || high < low) continue;
+      byTime.set(time, { time, open, high, low, close, volume: Number.isFinite(vol) ? vol : 0 });
+    }
+    return [...byTime.values()].sort((a,b) => a.time-b.time);
+  }
+  async function load() {
+    const symbol = $('symbol').value, interval = $('tf').value;
+    $('title').textContent = `${symbol} · ${{'5m':'M5','15m':'M15','1h':'H1','4h':'H4'}[interval]}`;
+    $('error').style.display = 'none';
+    $('refresh').disabled = true;
+    setStatus('Fetching data…', '');
+    try {
+      const url = endpoint(symbol, interval);
+      const response = await fetch(url, { method: 'GET', cache: 'no-store' });
+      if (!response.ok) throw new Error(`BiQuote returned HTTP ${response.status} ${response.statusText}`);
+      const json = await response.json();
+      const bars = parseBars(json);
+      if (!bars.length) throw new Error('The endpoint responded, but no valid completed candles were found.');
+      currentBars = bars;
+      if (symbol === 'BTCUSD') {
+        const profileUrl = endpoint('BTCUSD', '5m');
+        const profileResponse = (interval === '5m') ? null : await fetch(profileUrl, { method: 'GET', cache: 'no-store' });
+        const profileJson = profileResponse ? (profileResponse.ok ? await profileResponse.json() : (() => { throw new Error(`BTCUSD M5 profile feed returned HTTP ${profileResponse.status}`); })()) : json;
+        const m5Bars = parseBars(profileJson);
+        if (!m5Bars.length) throw new Error('BTCUSD M5 profile feed returned no completed candles.');
+        const latestUtcDay = new Date(m5Bars[m5Bars.length - 1].time * 1000).toISOString().slice(0,10);
+        profileBarsSource = m5Bars.filter(b => new Date(b.time * 1000).toISOString().slice(0,10) === latestUtcDay);
+        if (!profileBarsSource.length) throw new Error('No BTCUSD M5 candles found for the latest UTC day.');
+        profileScopeText = `BTCUSD daily profile: ${latestUtcDay} UTC · ${profileBarsSource.length} M5 candles · $10 bins`;
+      } else {
+        profileBarsSource = bars;
+        profileScopeText = `XAUUSD fixed lookback: all ${bars.length} loaded candles`;
+      }
+      candles.setData(bars.map(({time,open,high,low,close}) => ({time,open,high,low,close})));
+      volumeBars.setData(bars.map(b => ({
+        time: b.time,
+        value: b.volume,
+        color: b.close >= b.open ? 'rgba(32,201,151,.65)' : 'rgba(255,100,124,.65)'
+      })));
+      const last = bars[bars.length-1];
+      $('last').textContent = last.close.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:5});
+      $('count').textContent = `${bars.length} candles · latest candle ${new Date(last.time*1000).toLocaleString()}`;
+      $('updated').textContent = `Last successful update: ${new Date().toLocaleTimeString()}`;
+      rebuildProfile();
+      setStatus('Connected · ' + symbol, 'ok');
+      candles.priceScale().applyOptions({ autoScale: true });
+      chart.timeScale().fitContent();
+      volumeChart.timeScale().fitContent();
+      window.__firstLoad = true;
+      $('count').textContent = `${bars.length} candles · O ${last.open} · H ${last.high} · L ${last.low} · C ${last.close}`;
+      $('profileScope').textContent = `${profileScopeText} · refresh updates profile`;
+    } catch (err) {
+      setStatus('Data connection failed', 'bad');
+      $('error').style.display = 'block';
+      $('error').textContent = `${err.message}\n\nEndpoint tested:\n${endpoint(symbol, interval)}\n\nIf this says “Failed to fetch” or mentions CORS, the browser cannot read the API directly. We will then use a small local/MT5 bridge rather than changing the chart engine.`;
+      $('count').textContent = 'No data loaded';
+    } finally {
+      $('refresh').disabled = false;
+    }
+  }
+  function resetTimer() { if (timer) clearInterval(timer); timer = setInterval(load, 30000); }
+  $('zoomIn').addEventListener('click', () => {
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const center = (range.from + range.to) / 2;
+    const half = (range.to - range.from) / 2 * 0.8;
+    chart.timeScale().setVisibleLogicalRange({from:center-half, to:center+half});
+  });
+  $('zoomOut').addEventListener('click', () => {
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const center = (range.from + range.to) / 2;
+    const half = (range.to - range.from) / 2 * 1.25;
+    chart.timeScale().setVisibleLogicalRange({from:center-half, to:center+half});
+  });
+  $('fit').addEventListener('click', () => chart.timeScale().fitContent());
+  $('symbol').addEventListener('change', () => { setDefaultBin(); window.__firstLoad = false; load(); });
+  $('tf').addEventListener('change', () => { window.__firstLoad = false; load(); });
+  $('binSize').addEventListener('change', () => { try { rebuildProfile(); } catch (e) { $('error').style.display='block'; $('error').textContent=e.message; } });
+  $('refresh').addEventListener('click', load);
+  new ResizeObserver(() => {
+    chart.applyOptions({width:chartEl.clientWidth,height:chartEl.clientHeight});
+    volumeChart.applyOptions({width:$('volumeChart').clientWidth,height:$('volumeChart').clientHeight});
+    drawProfile();
+  }).observe(chartEl);
+  new ResizeObserver(() => volumeChart.applyOptions({width:$('volumeChart').clientWidth,height:$('volumeChart').clientHeight})).observe($('volumeChart'));
+  window.scrollTo(0,0);
+  setDefaultBin();
+  load(); resetTimer();
+})();
+</script>
+</body>
+</html>
